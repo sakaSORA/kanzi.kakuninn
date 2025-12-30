@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>漢字練習サポートツール（フォント切替版）</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#FF5722">
+    <link rel="apple-touch-icon" href="icon-512.png">
+    
+    <style>
+        /* CSSリセットとスマートフォン最適化 */
+        html, body {
+            height: 100%; 
+            margin: 0;
+            padding: 0;
+            touch-action: manipulation;
+        }
+
+        body {
+            font-family: 'Meiryo', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+            background-color: #f4f4f4;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* 入力エリアのスタイル */
+        .input-section {
+            width: 100%;
+            padding: 15px 10px; 
+            background-color: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            z-index: 10;
+            box-sizing: border-box;
+        }
+
+        h2 {
+            font-size: 1.0em; 
+            margin: 0 0 8px 0;
+            border-left: 5px solid #FF5722;
+            padding-left: 10px;
+        }
+
+        .input-controls {
+            display: flex;
+            gap: 5px;
+        }
+
+        input[type="text"] {
+            flex-grow: 1;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 1.0em;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 10px 10px;
+            background-color: #FF5722;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 1.0em;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.2s;
+        }
+
+        button:active {
+            background-color: #E64A19;
+        }
+
+        /* フォント切り替えスイッチのスタイル */
+        .font-selector {
+            margin-top: 10px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .font-selector label {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* 表示エリア全体のコンテナ */
+        .output-container {
+            flex-grow: 1;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: white;
+            overflow: hidden;
+        }
+
+        /* 漢字の大きな表示エリア */
+        #displayWord {
+            flex-basis: 60%; 
+            display: flex;
+            align-items: center; 
+            justify-content: center;
+            width: 100%; 
+            color: black;
+            text-align: center;
+            word-wrap: break-word; 
+            word-break: break-all;
+            overflow: hidden;
+            padding: 0 5%;
+            box-sizing: border-box;
+            transition: font-family 0.3s; /* 切り替えをスムーズに */
+        }
+
+        /* 切替用フォントクラス */
+        .font-serif {
+            font-family: "Sawarabi Mincho", "YuMincho", "Yu Mincho", "MS Mincho", "HiraMinProN-W3", serif !important;
+        }
+        .font-sans {
+            font-family: 'Meiryo', 'Hiragino Kaku Gothic ProN', sans-serif !important;
+        }
+        
+        /* Web検索リンクと解説文の表示エリア */
+        #explanationArea {
+            flex-basis: 40%; 
+            width: 100%;
+            padding: 15px;
+            border-top: 2px solid #ccc;
+            background-color: #fafafa;
+            color: #555;
+            font-size: 1.1em;
+            text-align: center;
+            overflow-y: auto; 
+            box-sizing: border-box;
+        }
+        
+        .search-button {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 10px 20px;
+            background-color: #4CAF50; 
+            color: white;
+            text-decoration: none;
+            border-radius: 8px; 
+            font-size: 1.0em;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+        
+        .search-button:active {
+            background-color: #45a049;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="input-section">
+        <h2>表示したい単語やフレーズを入力</h2>
+        <div class="input-controls">
+            <input type="text" id="wordInput" placeholder="例: 明治安田生命、四面楚歌">
+            <button onclick="displayWordAndSearchLink()">
+                表示
+            </button>
+        </div>
+        <div class="font-selector">
+            <label><input type="radio" name="fontStyle" value="sans-serif" checked onclick="changeFont('sans-serif')"> ゴシック体</label>
+            <label><input type="radio" name="fontStyle" value="serif" onclick="changeFont('serif')"> 明朝体 (練習用)</label>
+        </div>
+    </div>
+
+    <div class="output-container">
+        <div id="displayWord" class="font-sans">
+        </div>
+        
+        <div id="explanationArea">
+            💡 単語を入力し、「表示」ボタンを押してください。<br>
+            大きな文字と、Web検索ボタンが表示されます。
+        </div>
+    </div>
+
+    <script>
+        // サービスワーカーの登録
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('Service Worker registered!'))
+                    .catch(err => console.error('Service Worker registration failed:', err));
+            });
+        }
+
+        /**
+         * フォントを切り替える関数
+         */
+        function changeFont(style) {
+            const displayArea = document.getElementById('displayWord');
+            if (style === 'serif') {
+                displayArea.classList.add('font-serif');
+                displayArea.classList.remove('font-sans');
+            } else {
+                displayArea.classList.add('font-sans');
+                displayArea.classList.remove('font-serif');
+            }
+        }
+
+        /**
+         * 入力された文字を取得し、画面に表示し、Web検索リンクを付与する関数
+         */
+        function displayWordAndSearchLink() {
+            const word = document.getElementById('wordInput').value.trim();
+            const displayArea = document.getElementById('displayWord');
+            const explanationArea = document.getElementById('explanationArea');
+
+            if (!word) {
+                displayArea.style.fontSize = '1.5em'; 
+                displayArea.innerHTML = "📝 単語やフレーズを入力してください。";
+                explanationArea.innerHTML = "💡 単語を入力し、「表示」ボタンを押してください。";
+                return;
+            }
+
+            // 1. 漢字/単語の表示
+            displayArea.innerHTML = word;
+
+            // 2. 文字サイズを画面幅に収まるように計算し設定する
+            const length = word.length;
+            let calculatedSize = (90 / length);
+            const maxHeightVH = 50; 
+
+            let finalSizeVW = Math.min(calculatedSize, maxHeightVH);
+            displayArea.style.fontSize = `${finalSizeVW}vw`;
+            
+            // 3. Web検索リンクの生成と表示
+            const encodedWord = encodeURIComponent(word);
+            const searchURL = `https://www.google.com/search?q=${encodedWord}`;
+            
+            const searchHTML = `
+                <p>現在表示中の単語 <strong>「${word}」</strong> の情報をWebで調べます。</p>
+                <a href="${searchURL}" target="_blank" class="search-button">
+                    🌐 「${word}」をWeb検索 (新しいタブで開く)
+                </a>
+            `;
+            
+            explanationArea.innerHTML = searchHTML;
+        }
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "漢字練習サポートツール",
+  "short_name": "漢字練習",
+  "description": "大きな文字で漢字練習をサポートするツール",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#FF5722",
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
